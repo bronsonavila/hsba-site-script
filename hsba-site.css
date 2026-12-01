@@ -25,3 +25,10 @@ aside .card:has(.pt-16) h6 + hr + ul:not([data-hsba]) { display: none !important
 
 /* Login window: the blue message box above the email field has no bar at its left edge. */
 .auth0-lock .auth0-global-message.auth0-global-message-info { border-left: 0 !important; }
+
+/* Mailing address. Members choose it with "Preferred mailing address is" on My Account >
+   Contact Information. The website's own Home / Work choice is hidden in two places; its value
+   is kept, and hsba-site.js sets it on Contact Information. */
+[wire\:key*="customFormData.542faa9b-a95a-49fe-a304-c3673c07e37a."] { display: none !important; }       /* Contact Information: the hidden field */
+.form-rows:has(input[name="preferred_mailing_address"]) > span:first-of-type { display: none !important; } /* Communication Preferences: "Primary Mailing Address" */
+.form-rows > div:has(> label > input[name="preferred_mailing_address"]) { display: none !important; }    /* Communication Preferences: Home / Work */

@@ -24,6 +24,15 @@
     is read from the page's own data when it is there. Otherwise it is read once from that page
     (one GET) and kept for the browser tab (sessionStorage).
 
+  Mailing address (My Account):
+  - Contact Information has the question "Preferred mailing address is" (four answers). The
+    website's own Home / Work mailing choice is also a field on that page, hidden by
+    hsba-site.css. When the member clicks "My residential address" or "My business address",
+    this script sets the hidden field to Home or Work. It is saved with "Save All". The other
+    two answers do not change it.
+  - Communication Preferences: the Home / Work choice is hidden by hsba-site.css (its value is
+    kept). This script adds a line with a link to Contact Information.
+
   If anything here fails, the page shows as it does without this script, except for the parts
   hidden by hsba-site.css. (If this script does not run, the card's Account Snapshot list
   stays hidden.)
@@ -38,7 +47,15 @@
     JD_LABEL: 'JD Number',
     STATUS_LABEL: 'Membership Status',
     HIDDEN_SNAPSHOT_LINES: ['Member Number', 'Account Credit'], // card lines, by the text before ":"
-    STORAGE_KEY: 'hsbaSiteJdNumber' // sessionStorage key: {user, jdNumber}
+    STORAGE_KEY: 'hsbaSiteJdNumber', // sessionStorage key: {user, jdNumber}
+    // Mailing address. The two answers of "Preferred mailing address is" that have a Home / Work
+    // equal, and the hidden "Preferred Mailing Address" field on the Contact Information form.
+    MAILING_ANSWERS: {
+      '1f1de1d0-0429-6e3a-bb76-7ef99946f0df': 'home', // My residential address
+      '1f1de1cf-38ef-66f2-9700-fe1367bc38e0': 'work' // My business address
+    },
+    MAILING_FIELD: 'customFormData.542faa9b-a95a-49fe-a304-c3673c07e37a',
+    CONTACT_PAGE: '/my-account/pages/contact-information'
   };
 
   function cleanText(text) {
@@ -186,6 +203,58 @@
     updateSnapshot(hasData(traits) ? traits : null);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
-  else run();
+  // Contact Information: a click on "My residential address" or "My business address" sets the
+  // hidden Home / Work field of the same form. The value goes to the server with the form's
+  // next request. A form without that field (the renewal form) is not changed.
+  document.addEventListener(
+    'change',
+    function (event) {
+      try {
+        var input = event.target;
+        if (!input || input.type !== 'radio' || !input.checked) return;
+        if (!Object.prototype.hasOwnProperty.call(SETTINGS.MAILING_ANSWERS, input.value)) return;
+        var value = SETTINGS.MAILING_ANSWERS[input.value];
+        var root = input.closest && input.closest('[wire\\:id]');
+        if (!root || !window.Livewire || !window.Livewire.find) return;
+        var form = window.Livewire.find(root.getAttribute('wire:id'));
+        if (!form) return;
+        if (form.get(SETTINGS.MAILING_FIELD) === undefined) return;
+        form.set(SETTINGS.MAILING_FIELD, value, true);
+      } catch (error) {}
+    },
+    true
+  );
+
+  // Communication Preferences: a line with a link, where the Home / Work choice was.
+  function addMailingNote() {
+    var radio = document.querySelector('input[name="preferred_mailing_address"]');
+    var rows = radio && radio.closest('.form-rows');
+    if (!rows || rows.querySelector('[data-hsba-mailing]')) return;
+    // Also hidden here, for a browser that does not know the rules in hsba-site.css.
+    var label = rows.querySelector(':scope > span');
+    var choices = radio.closest('.form-rows > div');
+    if (label) label.style.display = 'none';
+    if (choices) choices.style.display = 'none';
+    var note = document.createElement('p');
+    note.className = 'markup-body-md';
+    note.setAttribute('data-hsba-mailing', '');
+    note.appendChild(document.createTextNode('To change your preferred mailing address, go to '));
+    var link = document.createElement('a');
+    link.href = SETTINGS.CONTACT_PAGE;
+    link.textContent = 'Contact Information';
+    link.style.textDecoration = 'underline';
+    note.appendChild(link);
+    note.appendChild(document.createTextNode('.'));
+    rows.insertBefore(note, rows.firstChild);
+  }
+
+  function start() {
+    try {
+      addMailingNote();
+    } catch (error) {}
+    run();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
