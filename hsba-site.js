@@ -33,6 +33,13 @@
   - Communication Preferences: the Home / Work choice is hidden by hsba-site.css (its value is
     kept). This script adds a line with a link to Contact Information.
 
+  Login window (no offer to create an account):
+  - "Enter your email to sign in or create an account" becomes "Enter your email to sign in".
+  - When the email has no account, the line 'Click "create account" to create a new account, or
+    try another email if you have an existing account.' is hidden, and the "Create Account"
+    button is hidden by hsba-site.css. The Enter key does not create an account. When the
+    person changes the email, the "Submit" button shows again.
+
   If anything here fails, the page shows as it does without this script, except for the parts
   hidden by hsba-site.css. (If this script does not run, the card's Account Snapshot list
   stays hidden.)
@@ -55,7 +62,10 @@
       '1f1de1cf-38ef-66f2-9700-fe1367bc38e0': 'work' // My business address
     },
     MAILING_FIELD: 'customFormData.542faa9b-a95a-49fe-a304-c3673c07e37a',
-    CONTACT_PAGE: '/my-account/pages/contact-information'
+    CONTACT_PAGE: '/my-account/pages/contact-information',
+    // Login window: the words that offer a new account.
+    LOGIN_CREATE_LINE: /or create an account/i, // second line of "Enter your email to sign in / or create an account"
+    LOGIN_CREATE_HINT: /click "?create account"?/i // 'Click "create account" to create a new account, or try another email ...'
   };
 
   function cleanText(text) {
@@ -248,9 +258,59 @@
     rows.insertBefore(note, rows.firstChild);
   }
 
+  // Login window: no offer to create an account. The window draws its parts again when it
+  // opens and when the website has looked up the email, so this runs after each page change.
+  function updateLoginWindow() {
+    var lock = document.querySelector('.auth0-lock');
+    if (!lock) return;
+    // "Enter your email to sign in<br>or create an account": the second line is emptied. The
+    // nodes stay, because the window owns them.
+    var prompt = lock.querySelector('.auth0-lock-form p > span');
+    if (prompt && SETTINGS.LOGIN_CREATE_LINE.test(prompt.textContent)) {
+      Array.prototype.forEach.call(prompt.childNodes, function (node) {
+        if (node.nodeType === 1 && node.tagName === 'BR') node.style.display = 'none';
+        else if (node.nodeType === 3 && SETTINGS.LOGIN_CREATE_LINE.test(node.nodeValue)) node.nodeValue = '';
+      });
+    }
+    // "There is no account attached to: ...": the line that tells the person to click
+    // "create account" is hidden. The other lines stay.
+    Array.prototype.forEach.call(lock.querySelectorAll('.auth0-no-user-message p'), function (line) {
+      if (SETTINGS.LOGIN_CREATE_HINT.test(line.textContent)) line.style.display = 'none';
+    });
+  }
+
+  // The "Create Account" button is hidden by hsba-site.css. The Enter key must not do what the
+  // hidden button did. The "Submit" button (the same button, without this class) is not changed.
+  function stopCreateAccount(event) {
+    try {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var form = target.closest('.auth0-lock-widget');
+      if (!form || !form.querySelector('.auth0-lock-submit.confirm-account')) return;
+      if (event.type === 'click' && !target.closest('.auth0-lock-submit.confirm-account')) return;
+      event.preventDefault();
+      event.stopPropagation();
+    } catch (error) {}
+  }
+  document.addEventListener('submit', stopCreateAccount, true);
+  document.addEventListener('click', stopCreateAccount, true);
+
+  function watchLoginWindow() {
+    if (!window.MutationObserver || !document.body) return;
+    new MutationObserver(function () {
+      try {
+        updateLoginWindow();
+      } catch (error) {}
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    updateLoginWindow();
+  }
+
   function start() {
     try {
       addMailingNote();
+    } catch (error) {}
+    try {
+      watchLoginWindow();
     } catch (error) {}
     run();
   }

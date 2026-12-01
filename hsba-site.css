@@ -26,6 +26,10 @@ aside .card:has(.pt-16) h6 + hr + ul:not([data-hsba]) { display: none !important
 /* Login window: the blue message box above the email field has no bar at its left edge. */
 .auth0-lock .auth0-global-message.auth0-global-message-info { border-left: 0 !important; }
 
+/* Login window: the "Create Account" button, which shows when the email has no account. It is
+   the "Submit" button with one more class; "Submit" itself is not hidden. */
+.auth0-lock .auth0-lock-submit.confirm-account { display: none !important; }
+
 /* Mailing address. Members choose it with "Preferred mailing address is" on My Account >
    Contact Information. The website's own Home / Work choice is hidden in two places; its value
    is kept, and hsba-site.js sets it on Contact Information. */
