@@ -32,6 +32,8 @@
     two answers do not change it.
   - Communication Preferences: the Home / Work choice is hidden by hsba-site.css (its value is
     kept). This script adds a line with a link to Contact Information.
+  - Email list page (/my-account/communication-preferences): the page title and the headings
+    show the name of the page's link in the account menu, not "Communication Preferences".
 
   Login window (no offer to create an account):
   - "Enter your email to sign in or create an account" becomes "Enter your email to sign in".
@@ -295,6 +297,36 @@
   document.addEventListener('submit', stopCreateAccount, true);
   document.addEventListener('click', stopCreateAccount, true);
 
+  // Email list page (My Account, address /my-account/communication-preferences). The website
+  // always writes "Communication Preferences" in the page title and the two headings. This puts
+  // the name of the page's link in the account menu there (the "Navigation Name" in the User
+  // Account Settings), hides the heading above the lists, and changes the line below it.
+  function renameEmailPage() {
+    if (location.pathname.replace(/\/$/, '') !== '/my-account/communication-preferences') return;
+    var OLD = 'Communication Preferences';
+    var name = '';
+    var links = document.querySelectorAll('a[href$="/my-account/communication-preferences"]');
+    for (var i = 0; i < links.length && !name; i++) name = links[i].textContent.replace(/\s+/g, ' ').trim();
+    if (!name || name === OLD) return;
+    if (document.title.indexOf(OLD) !== -1) document.title = document.title.replace(OLD, name);
+    var heads = document.querySelectorAll('h3');
+    for (var j = 0; j < heads.length; j++) {
+      var text = heads[j].textContent.replace(/\s+/g, ' ').trim();
+      if (text !== OLD && text !== 'Account Settings / ' + OLD) continue;
+      var walker = document.createTreeWalker(heads[j], NodeFilter.SHOW_TEXT);
+      for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeValue.indexOf(OLD) !== -1) node.nodeValue = node.nodeValue.replace(OLD, name);
+      }
+    }
+    var form = document.getElementById('form');
+    var inner = form && form.querySelector('h4');
+    if (inner && inner.textContent.trim() === 'Email ' + OLD) {
+      inner.style.display = 'none';
+      var line = inner.nextElementSibling && inner.nextElementSibling.querySelector('p');
+      if (line) line.textContent = 'Click Subscribe or Unsubscribe for each email list, then click Save All.';
+    }
+  }
+
   function watchLoginWindow() {
     if (!window.MutationObserver || !document.body) return;
     new MutationObserver(function () {
@@ -308,6 +340,9 @@
   function start() {
     try {
       addMailingNote();
+    } catch (error) {}
+    try {
+      renameEmailPage();
     } catch (error) {}
     try {
       watchLoginWindow();
