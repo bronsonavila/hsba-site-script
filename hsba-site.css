@@ -36,3 +36,11 @@ aside .card:has(.pt-16) h6 + hr + ul:not([data-hsba]) { display: none !important
 [wire\:key*="customFormData.542faa9b-a95a-49fe-a304-c3673c07e37a."] { display: none !important; }       /* Contact Information: the hidden field */
 .form-rows:has(input[name="preferred_mailing_address"]) > span:first-of-type { display: none !important; } /* Communication Preferences: "Primary Mailing Address" */
 .form-rows > div:has(> label > input[name="preferred_mailing_address"]) { display: none !important; }    /* Communication Preferences: Home / Work */
+
+/* Communication Preferences: the "Physical Mail Preferences" block (heading, text, the publication
+   rows and the two lines around it) is hidden. Its values are kept and are sent unchanged with
+   "Save All". To show the block again, delete the four rules below. */
+hr:has(+ h4 + .form-rows input[name="preferred_mailing_address"]),
+h4:has(+ .form-rows input[name="preferred_mailing_address"]),
+.form-rows:has(input[name="preferred_mailing_address"]),
+.form-rows:has(input[name="preferred_mailing_address"]) + hr { display: none !important; }
