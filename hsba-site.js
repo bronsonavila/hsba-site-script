@@ -43,8 +43,8 @@
     person changes the email, the "Submit" button shows again.
 
   On / off for a test, in one browser tab only (other people are not affected):
-    https://hsba.org/?hsba-js=off   this script and hsba-site.css do nothing
-    https://hsba.org/?hsba-js=on    both work again
+    https://hsba.org/?custom-code=off   this script and hsba-site.css do nothing
+    https://hsba.org/?custom-code=on    both work again
   "off" stays while the person goes to other pages in that tab, and ends when the tab closes. A
   label at the bottom of the page shows it. While it is off, do not save Contact Information: the
   Home / Work mailing choice is then not set from "Preferred mailing address is".
@@ -59,9 +59,9 @@
 
   // On / off switch (see the top of this file).
   function isSwitchedOff() {
-    var KEY = 'hsbaJsOff';
+    var KEY = 'hsbaCustomCodeOff';
     var url = new URL(location.href);
-    var choice = url.searchParams.get('hsba-js');
+    var choice = url.searchParams.get('custom-code');
     var off = choice === 'off';
     try {
       if (off) sessionStorage.setItem(KEY, '1');
@@ -70,7 +70,7 @@
     } catch (error) {} // storage blocked: the choice is for this page only
     if (choice === 'off' || choice === 'on') {
       // Take the switch out of the address, so that a copied link does not carry it.
-      url.searchParams.delete('hsba-js');
+      url.searchParams.delete('custom-code');
       try {
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
       } catch (error) {}
@@ -80,15 +80,15 @@
 
   function showOffLabel() {
     var label = document.createElement('div');
-    label.id = 'hsba-js-off';
+    label.id = 'hsba-custom-code-off';
     label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;padding:6px 10px;border-radius:6px;background:#7a1f1f;color:#fff;font:600 13px/1.4 sans-serif';
-    var text = 'HSBA code: OFF. ';
+    var text = 'Custom code: OFF. ';
     // Contact Information: this script also sets the hidden Home / Work mailing value there.
     if (location.pathname.indexOf('/my-account/pages/contact-information') === 0) text += 'Do not save this page. ';
     label.appendChild(document.createTextNode(text));
     var link = document.createElement('a');
     var url = new URL(location.href);
-    url.searchParams.set('hsba-js', 'on');
+    url.searchParams.set('custom-code', 'on');
     link.href = url.href;
     link.textContent = 'Turn on';
     link.style.cssText = 'color:#fff;text-decoration:underline';
@@ -103,7 +103,7 @@
   // The Back button can show a kept copy of a page from before the switch was changed.
   window.addEventListener('pageshow', function (event) {
     try {
-      if (event.persisted && (sessionStorage.getItem('hsbaJsOff') === '1') !== switchedOff) location.reload();
+      if (event.persisted && (sessionStorage.getItem('hsbaCustomCodeOff') === '1') !== switchedOff) location.reload();
     } catch (error) {}
   });
   if (switchedOff) {
