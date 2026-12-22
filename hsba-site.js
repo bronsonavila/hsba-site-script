@@ -41,10 +41,13 @@
     try another email if you have an existing account.' is hidden, and the "Create Account"
     button is hidden by hsba-site.css. The Enter key does not create an account. When the
     person changes the email, the "Submit" button shows again.
-  - On / off for a test, in one browser tab only. Members are not affected:
-      https://hsba.org/?hsba-login=off   the login window is SailAMX's own, with no HSBA change
-      https://hsba.org/?hsba-login=on    the HSBA changes are back
-    "off" stays while the person goes to other pages in that tab, and ends when the tab closes.
+
+  On / off for a test, in one browser tab only (other people are not affected):
+    https://hsba.org/?hsba-js=off   this script and hsba-site.css do nothing
+    https://hsba.org/?hsba-js=on    both work again
+  "off" stays while the person goes to other pages in that tab, and ends when the tab closes. A
+  label at the bottom of the page shows it. While it is off, do not save Contact Information: the
+  Home / Work mailing choice is then not set from "Preferred mailing address is".
 
   If anything here fails, the page shows as it does without this script, except for the parts
   hidden by hsba-site.css. (If this script does not run, the card's Account Snapshot list
@@ -53,6 +56,63 @@
 (function () {
   if (window.__hsbaSite) return;
   window.__hsbaSite = true;
+
+  // On / off switch (see the top of this file).
+  function isSwitchedOff() {
+    var KEY = 'hsbaJsOff';
+    var url = new URL(location.href);
+    var choice = url.searchParams.get('hsba-js');
+    var off = choice === 'off';
+    try {
+      if (off) sessionStorage.setItem(KEY, '1');
+      else if (choice === 'on') sessionStorage.removeItem(KEY);
+      else off = sessionStorage.getItem(KEY) === '1';
+    } catch (error) {} // storage blocked: the choice is for this page only
+    if (choice === 'off' || choice === 'on') {
+      // Take the switch out of the address, so that a copied link does not carry it.
+      url.searchParams.delete('hsba-js');
+      try {
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      } catch (error) {}
+    }
+    return off;
+  }
+
+  function showOffLabel() {
+    var label = document.createElement('div');
+    label.id = 'hsba-js-off';
+    label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;padding:6px 10px;border-radius:6px;background:#7a1f1f;color:#fff;font:600 13px/1.4 sans-serif';
+    var text = 'HSBA code: OFF. ';
+    // Contact Information: this script also sets the hidden Home / Work mailing value there.
+    if (location.pathname.indexOf('/my-account/pages/contact-information') === 0) text += 'Do not save this page. ';
+    label.appendChild(document.createTextNode(text));
+    var link = document.createElement('a');
+    var url = new URL(location.href);
+    url.searchParams.set('hsba-js', 'on');
+    link.href = url.href;
+    link.textContent = 'Turn on';
+    link.style.cssText = 'color:#fff;text-decoration:underline';
+    label.appendChild(link);
+    document.body.appendChild(label);
+  }
+
+  var switchedOff = false;
+  try {
+    switchedOff = isSwitchedOff();
+  } catch (error) {}
+  // The Back button can show a kept copy of a page from before the switch was changed.
+  window.addEventListener('pageshow', function (event) {
+    try {
+      if (event.persisted && (sessionStorage.getItem('hsbaJsOff') === '1') !== switchedOff) location.reload();
+    } catch (error) {}
+  });
+  if (switchedOff) {
+    var sheets = document.querySelectorAll('link[rel="stylesheet"][href*="hsba-site.css"]');
+    for (var n = 0; n < sheets.length; n++) sheets[n].disabled = true;
+    if (document.body) showOffLabel();
+    else document.addEventListener('DOMContentLoaded', showOffLabel);
+    return;
+  }
 
   var SETTINGS = {
     JD_FIELD_ID: '1d5ca75a-fb83-44a1-855d-0376b703be36', // "JD Number" custom field
@@ -264,36 +324,6 @@
     rows.insertBefore(note, rows.firstChild);
   }
 
-  // On / off switch for the login window changes (see the top of this file). "off" puts the class
-  // hsba-login-off on <html>, and the login rules in hsba-site.css then do not apply.
-  var loginOff = false;
-  function readLoginSwitch() {
-    var KEY = 'hsbaLoginOff';
-    var url = new URL(location.href);
-    var choice = url.searchParams.get('hsba-login');
-    if (choice === 'off' || choice === 'on') {
-      loginOff = choice === 'off';
-      try {
-        if (loginOff) sessionStorage.setItem(KEY, '1');
-        else sessionStorage.removeItem(KEY);
-      } catch (error) {} // storage blocked: the choice is for this page only
-      // Take the switch out of the address, so that a copied link does not carry it.
-      url.searchParams.delete('hsba-login');
-      try {
-        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-      } catch (error) {}
-    } else {
-      try {
-        loginOff = sessionStorage.getItem(KEY) === '1';
-      } catch (error) {}
-    }
-    document.documentElement.classList.toggle('hsba-login-off', loginOff);
-    if (loginOff || choice === 'on') console.info('HSBA login window changes: ' + (loginOff ? 'OFF in this tab. Open /?hsba-login=on to turn them on.' : 'ON'));
-  }
-  try {
-    readLoginSwitch();
-  } catch (error) {}
-
   // Login window: no offer to create an account. The window draws its parts again when it
   // opens and when the website has looked up the email, so this runs after each page change.
   function updateLoginWindow() {
@@ -328,10 +358,8 @@
       event.stopPropagation();
     } catch (error) {}
   }
-  if (!loginOff) {
-    document.addEventListener('submit', stopCreateAccount, true);
-    document.addEventListener('click', stopCreateAccount, true);
-  }
+  document.addEventListener('submit', stopCreateAccount, true);
+  document.addEventListener('click', stopCreateAccount, true);
 
   // Email list page (My Account, address /my-account/communication-preferences). The website
   // always writes "Communication Preferences" in the page title and the two headings. This puts
@@ -381,7 +409,7 @@
       renameEmailPage();
     } catch (error) {}
     try {
-      if (!loginOff) watchLoginWindow();
+      watchLoginWindow();
     } catch (error) {}
     run();
   }
