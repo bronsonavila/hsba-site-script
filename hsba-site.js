@@ -41,6 +41,10 @@
     try another email if you have an existing account.' is hidden, and the "Create Account"
     button is hidden by hsba-site.css. The Enter key does not create an account. When the
     person changes the email, the "Submit" button shows again.
+  - On / off for a test, in one browser tab only. Members are not affected:
+      https://hsba.org/?hsba-login=off   the login window is SailAMX's own, with no HSBA change
+      https://hsba.org/?hsba-login=on    the HSBA changes are back
+    "off" stays while the person goes to other pages in that tab, and ends when the tab closes.
 
   If anything here fails, the page shows as it does without this script, except for the parts
   hidden by hsba-site.css. (If this script does not run, the card's Account Snapshot list
@@ -260,6 +264,36 @@
     rows.insertBefore(note, rows.firstChild);
   }
 
+  // On / off switch for the login window changes (see the top of this file). "off" puts the class
+  // hsba-login-off on <html>, and the login rules in hsba-site.css then do not apply.
+  var loginOff = false;
+  function readLoginSwitch() {
+    var KEY = 'hsbaLoginOff';
+    var url = new URL(location.href);
+    var choice = url.searchParams.get('hsba-login');
+    if (choice === 'off' || choice === 'on') {
+      loginOff = choice === 'off';
+      try {
+        if (loginOff) sessionStorage.setItem(KEY, '1');
+        else sessionStorage.removeItem(KEY);
+      } catch (error) {} // storage blocked: the choice is for this page only
+      // Take the switch out of the address, so that a copied link does not carry it.
+      url.searchParams.delete('hsba-login');
+      try {
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      } catch (error) {}
+    } else {
+      try {
+        loginOff = sessionStorage.getItem(KEY) === '1';
+      } catch (error) {}
+    }
+    document.documentElement.classList.toggle('hsba-login-off', loginOff);
+    if (loginOff || choice === 'on') console.info('HSBA login window changes: ' + (loginOff ? 'OFF in this tab. Open /?hsba-login=on to turn them on.' : 'ON'));
+  }
+  try {
+    readLoginSwitch();
+  } catch (error) {}
+
   // Login window: no offer to create an account. The window draws its parts again when it
   // opens and when the website has looked up the email, so this runs after each page change.
   function updateLoginWindow() {
@@ -294,8 +328,10 @@
       event.stopPropagation();
     } catch (error) {}
   }
-  document.addEventListener('submit', stopCreateAccount, true);
-  document.addEventListener('click', stopCreateAccount, true);
+  if (!loginOff) {
+    document.addEventListener('submit', stopCreateAccount, true);
+    document.addEventListener('click', stopCreateAccount, true);
+  }
 
   // Email list page (My Account, address /my-account/communication-preferences). The website
   // always writes "Communication Preferences" in the page title and the two headings. This puts
@@ -345,7 +381,7 @@
       renameEmailPage();
     } catch (error) {}
     try {
-      watchLoginWindow();
+      if (!loginOff) watchLoginWindow();
     } catch (error) {}
     run();
   }
